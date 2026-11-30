@@ -1,8 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../core/constants.dart';
 
-/// Muestra la foto si hay URL; si no, un placeholder con el emoji del orden.
-/// En la Fase 4 se puede cambiar Image.network por CachedNetworkImage.
+/// Muestra la imagen según su origen:
+///  - 'assets/...'  → imagen local (datos de ejemplo)
+///  - 'https://...' → foto de Supabase (con caché)
+///  - vacío         → placeholder con el emoji del orden
 class InsectImage extends StatelessWidget {
   final String imageUrl;
   final String orderType;
@@ -17,13 +20,23 @@ class InsectImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (imageUrl.isNotEmpty) {
-      return Image.network(
+    if (imageUrl.startsWith('assets/')) {
+      return Image.asset(
         imageUrl,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
         errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    }
+    if (imageUrl.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: imageUrl,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        placeholder: (_, __) => _placeholder(),
+        errorWidget: (_, __, ___) => _placeholder(),
       );
     }
     return _placeholder();

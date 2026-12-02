@@ -5,8 +5,14 @@ import 'insect_image.dart';
 class SightingCard extends StatelessWidget {
   final Sighting sighting;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
-  const SightingCard({super.key, required this.sighting, required this.onTap});
+  const SightingCard({
+    super.key,
+    required this.sighting,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +20,7 @@ class SightingCard extends StatelessWidget {
     return Card(
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

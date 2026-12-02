@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/sighting.dart';
@@ -39,5 +40,30 @@ class SupabaseService {
           fileOptions: const FileOptions(contentType: 'image/jpeg'),
         );
     return _client.storage.from(_bucket).getPublicUrl(path);
+  }
+
+  /// Elimina el registro y, si la foto está en el bucket, también el archivo.
+  Future<void> deleteSighting(Sighting sighting) async {
+    // Con RLS, si falta la política de borrado Supabase no da error:
+    // simplemente borra 0 filas. Por eso se verifica el resultado.
+    final deleted =
+        await _client.from(_table).delete().eq('id', sighting.id).select();
+    if (deleted.isEmpty) {
+      throw Exception(
+        'No se eliminó ningún registro. Revisa la política de borrado en Supabase.',
+      );
+    }
+
+    // Foto en Storage (los datos de ejemplo usan assets y se omiten).
+    final marker = '/$_bucket/';
+    final i = sighting.imageUrl.indexOf(marker);
+    if (i != -1) {
+      final path = sighting.imageUrl.substring(i + marker.length);
+      try {
+        await _client.storage.from(_bucket).remove([path]);
+      } catch (e) {
+        debugPrint('No se pudo borrar la foto: $e');
+      }
+    }
   }
 }

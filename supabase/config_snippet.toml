@@ -1,0 +1,5 @@
+# Agrega esto en supabase/config.toml (se crea con `supabase init`).
+# Las llaves nuevas (sb_publishable_...) no son JWT, así que la verificación
+# JWT por defecto suele rechazar la llamada desde la app.
+[functions.ask-entomologist]
+verify_jwt = false

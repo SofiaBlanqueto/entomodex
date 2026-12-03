@@ -2,12 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../data/knowledge_base.dart';
 import '../models/sighting.dart';
 
 /// Cambia a `true` cuando hayas desplegado la Edge Function `ask-entomologist`
 /// (nivel 2). Si falla o no responde, se usa automáticamente el nivel 1.
-const bool kUseLlmAssistant = false;
+const bool kUseLlmAssistant = true;
 
 final assistantServiceProvider = Provider<AssistantService>(
   (ref) => AssistantService(Supabase.instance.client),
@@ -27,21 +28,23 @@ class AssistantService {
   }) async {
     if (kUseLlmAssistant) {
       try {
-        final res = await _client.functions.invoke(
-          'ask-entomologist',
-          body: {
-            'question': question,
-            'context': context == null
-                ? null
-                : {
-                    'common_name': context.commonName,
-                    'scientific_name': context.scientificName,
-                    'order_type': context.orderType,
-                    'habitat': context.habitat,
-                    'notes': context.notes,
-                  },
-          },
-        ).timeout(const Duration(seconds: 12));
+        final res = await _client.functions
+            .invoke(
+              'ask-entomologist',
+              body: {
+                'question': question,
+                'context': context == null
+                    ? null
+                    : {
+                        'common_name': context.commonName,
+                        'scientific_name': context.scientificName,
+                        'order_type': context.orderType,
+                        'habitat': context.habitat,
+                        'notes': context.notes,
+                      },
+              },
+            )
+            .timeout(const Duration(seconds: 12));
 
         final data = res.data;
         final reply = data is Map ? data['answer'] as String? : null;
@@ -57,31 +60,84 @@ class AssistantService {
 
   static const _topicKeywords = <String, List<String>>{
     'alimentacion': [
-      'aliment', 'come', 'comen', 'comer', 'comida', 'dieta', 'nutre',
-      'nutren', 'bebe', 'beben',
+      'aliment',
+      'come',
+      'comen',
+      'comer',
+      'comida',
+      'dieta',
+      'nutre',
+      'nutren',
+      'bebe',
+      'beben',
     ],
     'peligro': [
-      'peligr', 'pica', 'pican', 'picar', 'picad', 'muerde', 'muerden',
-      'morder', 'mordid', 'veneno', 'venenos', 'toxic', 'dano', 'danos',
-      'ataca', 'alergia', 'riesgo', 'agresiv',
+      'peligr',
+      'pica',
+      'pican',
+      'picar',
+      'picad',
+      'muerde',
+      'muerden',
+      'morder',
+      'mordid',
+      'veneno',
+      'venenos',
+      'toxic',
+      'dano',
+      'danos',
+      'ataca',
+      'alergia',
+      'riesgo',
+      'agresiv',
     ],
     'habitat': [
-      'habitat', 'donde', 'vive', 'viven', 'vivir', 'encuentra',
-      'encuentran', 'hogar', 'nido', 'nidos', 'refugio', 'zona',
+      'habitat',
+      'donde',
+      'vive',
+      'viven',
+      'vivir',
+      'encuentra',
+      'encuentran',
+      'hogar',
+      'nido',
+      'nidos',
+      'refugio',
+      'zona',
     ],
     'ciclo': [
-      'ciclo', 'metamorfosis', 'reproduc', 'huevo', 'larva', 'oruga',
-      'crece', 'nace', 'nacen', 'pupa', 'crisalida',
+      'ciclo',
+      'metamorfosis',
+      'reproduc',
+      'huevo',
+      'larva',
+      'oruga',
+      'crece',
+      'nace',
+      'nacen',
+      'pupa',
+      'crisalida',
     ],
     'importancia': [
-      'import', 'ecolog', 'polin', 'beneficio', 'util', 'sirve', 'sirven',
+      'import',
+      'ecolog',
+      'polin',
+      'beneficio',
+      'util',
+      'sirve',
+      'sirven',
       'papel',
     ],
     'curiosidad': ['curiosidad', 'dato', 'interesante', 'sabias'],
   };
 
   static const _descriptionKeywords = [
-    'que es', 'quien es', 'descripcion', 'describe', 'como es', 'cuentame',
+    'que es',
+    'quien es',
+    'descripcion',
+    'describe',
+    'como es',
+    'cuentame',
     'habla',
   ];
 
@@ -120,8 +176,10 @@ class AssistantService {
         return 'Se llama ${context.commonName} y $sci. Pertenece al orden ${context.orderType}.';
       }
       if (_has(text, tokens, ['cuando', 'fecha', 'registre', 'avistamiento'])) {
-        final date =
-            DateFormat("d 'de' MMMM 'de' y", 'es').format(context.createdAt);
+        final date = DateFormat(
+          "d 'de' MMMM 'de' y",
+          'es',
+        ).format(context.createdAt);
         return 'Este avistamiento se registró el $date.';
       }
     }
@@ -187,7 +245,9 @@ class AssistantService {
     for (final k in keys) {
       if (k.contains(' ')) {
         if (text.contains(k)) return true;
-      } else if (tokens.any((t) => t == k || (k.length >= 5 && t.startsWith(k)))) {
+      } else if (tokens.any(
+        (t) => t == k || (k.length >= 5 && t.startsWith(k)),
+      )) {
         return true;
       }
     }
@@ -197,7 +257,9 @@ class AssistantService {
   String? _orderFromAliases(List<String> tokens) {
     for (final entry in kOrderAliases.entries) {
       for (final alias in entry.value) {
-        if (tokens.any((t) => t == alias || (alias.length >= 5 && t.startsWith(alias)))) {
+        if (tokens.any(
+          (t) => t == alias || (alias.length >= 5 && t.startsWith(alias)),
+        )) {
           return entry.key;
         }
       }
@@ -208,7 +270,11 @@ class AssistantService {
   static const _ignoredNameWords = {'flores', 'comun'};
 
   /// Busca un avistamiento del catálogo mencionado en la pregunta.
-  Sighting? _findInCatalog(String text, List<String> tokens, List<Sighting> catalog) {
+  Sighting? _findInCatalog(
+    String text,
+    List<String> tokens,
+    List<Sighting> catalog,
+  ) {
     // 1) Nombre común o científico completo.
     for (final s in catalog) {
       final common = _normalize(s.commonName);

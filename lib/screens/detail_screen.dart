@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+
 import '../core/constants.dart';
 import '../models/sighting.dart';
 import '../widgets/insect_image.dart';
+import 'assistant_screen.dart';
 
 class DetailScreen extends StatelessWidget {
   final Sighting sighting;
@@ -15,6 +17,16 @@ class DetailScreen extends StatelessWidget {
     final date = DateFormat("d 'de' MMMM, y", 'es').format(sighting.createdAt);
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AssistantScreen(sighting: sighting),
+          ),
+        ),
+        icon: const Icon(Icons.smart_toy_outlined),
+        label: const Text('Preguntar al asistente'),
+      ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -63,8 +75,11 @@ class DetailScreen extends StatelessWidget {
                         label: Text(sighting.orderType),
                       ),
                       Chip(
-                        avatar: Icon(Icons.warning_amber_rounded,
-                            size: 18, color: sighting.danger.color),
+                        avatar: Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: sighting.danger.color,
+                        ),
                         label: Text('Peligrosidad: ${sighting.danger.label}'),
                       ),
                     ],
@@ -85,6 +100,7 @@ class DetailScreen extends StatelessWidget {
                     title: 'Notas',
                     body: sighting.notes,
                   ),
+                  const SizedBox(height: 72),
                 ],
               ),
             ),
@@ -116,9 +132,12 @@ class _Section extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w800)),
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(body, style: theme.textTheme.bodyLarge),
               ],

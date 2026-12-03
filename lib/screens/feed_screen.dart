@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../models/sighting.dart';
 import '../providers/filters_provider.dart';
 import '../providers/sightings_provider.dart';
@@ -8,6 +10,7 @@ import '../widgets/order_chips.dart';
 import '../widgets/sighting_card.dart';
 import 'detail_screen.dart';
 import 'form_screen.dart';
+import 'assistant_screen.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -67,7 +70,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('¿Eliminar avistamiento?'),
-        content: Text('Se eliminará "${sighting.commonName}" de forma permanente.'),
+        content: Text(
+          'Se eliminará "${sighting.commonName}" de forma permanente.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -156,11 +161,11 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 0.78,
-                        ),
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 14,
+                              childAspectRatio: 0.78,
+                            ),
                         itemCount: items.length,
                         itemBuilder: (_, i) => SightingCard(
                           sighting: items[i],
@@ -178,13 +183,30 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const FormScreen()),
-        ),
-        icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Nuevo avistamiento'),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'assistant_fab',
+            tooltip: 'Asistente',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AssistantScreen()),
+            ),
+            child: const Icon(Icons.smart_toy_outlined),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton.extended(
+            heroTag: 'new_sighting_fab',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FormScreen()),
+            ),
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: const Text('Nuevo avistamiento'),
+          ),
+        ],
       ),
     );
   }
@@ -208,8 +230,11 @@ class _EmptyState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.bug_report_outlined,
-                    size: 64, color: Colors.black38),
+                const Icon(
+                  Icons.bug_report_outlined,
+                  size: 64,
+                  color: Colors.black38,
+                ),
                 const SizedBox(height: 12),
                 Text(
                   hasFilters

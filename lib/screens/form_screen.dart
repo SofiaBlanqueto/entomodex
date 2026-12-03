@@ -4,11 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/constants.dart';
 import '../models/sighting.dart';
+import '../providers/auth_provider.dart';
 import '../providers/sightings_provider.dart';
 import '../services/image_service.dart';
+import '../widgets/insect_image.dart';
 
+/// Formulario de avistamiento. Sin [sighting] crea uno nuevo; con [sighting]
+/// pasa a modo edición con los campos precargados.
 class FormScreen extends ConsumerStatefulWidget {
-  const FormScreen({super.key});
+  final Sighting? sighting;
+  const FormScreen({super.key, this.sighting});
 
   @override
   ConsumerState<FormScreen> createState() => _FormScreenState();
@@ -24,10 +29,28 @@ class _FormScreenState extends ConsumerState<FormScreen> {
 
   String? _order;
   DangerLevel _danger = DangerLevel.baja;
-  Uint8List? _imageBytes;
+  Uint8List? _imageBytes; // foto nueva elegida en esta pantalla
   bool _imageError = false;
   bool _picking = false;
   bool _saving = false;
+
+  bool get _isEditing => widget.sighting != null;
+  String get _existingImageUrl => widget.sighting?.imageUrl ?? '';
+  bool get _hasImage => _imageBytes != null || _existingImageUrl.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.sighting;
+    if (s != null) {
+      _commonName.text = s.commonName;
+      _scientificName.text = s.scientificName;
+      _habitat.text = s.habitat;
+      _notes.text = s.notes;
+      _order = kOrders.contains(s.orderType) ? s.orderType : null;
+      _danger = s.danger;
+    }
+  }
 
   @override
   void dispose() {
@@ -88,31 +111,57 @@ class _FormScreenState extends ConsumerState<FormScreen> {
 
   Future<void> _save() async {
     final formOk = _formKey.currentState!.validate();
-    setState(() => _imageError = _imageBytes == null);
-    if (!formOk || _imageBytes == null) return;
+    setState(() => _imageError = !_hasImage);
+    if (!formOk || !_hasImage) return;
+
+    final user = ref.read(currentUserProvider);
+    final original = widget.sighting;
+
+    if (_isEditing && (user == null || user.uid != original!.userId)) {
+      _showMessage('Solo puedes editar tus propios avistamientos.');
+      return;
+    }
 
     setState(() => _saving = true);
     try {
-      final service = ref.read(supabaseServiceProvider);
-      final url = await service.uploadImage(_imageBytes!);
+      final notifier = ref.read(sightingsProvider.notifier);
 
-      final sighting = Sighting(
-        id: '', // lo genera la base de datos
-        commonName: _commonName.text.trim(),
-        scientificName: _scientificName.text.trim(),
-        orderType: _order!,
-        habitat: _habitat.text.trim(),
-        notes: _notes.text.trim(),
-        imageUrl: url,
-        danger: _danger,
-        createdAt: DateTime.now(),
-      );
-
-      // Inserta en Supabase y agrega el registro a la lista sin recargar todo.
-      await ref.read(sightingsProvider.notifier).add(sighting);
+      if (_isEditing) {
+        final updated = Sighting(
+          id: original!.id,
+          commonName: _commonName.text.trim(),
+          scientificName: _scientificName.text.trim(),
+          orderType: _order!,
+          habitat: _habitat.text.trim(),
+          notes: _notes.text.trim(),
+          imageUrl: original.imageUrl, // la anterior; se reemplaza si hay foto nueva
+          danger: _danger,
+          createdAt: original.createdAt,
+          userId: original.userId,
+          authorName: original.authorName,
+        );
+        await notifier.updateSighting(updated, newImage: _imageBytes);
+      } else {
+        final url =
+            await ref.read(supabaseServiceProvider).uploadImage(_imageBytes!);
+        final sighting = Sighting(
+          id: '', // lo genera la base de datos
+          commonName: _commonName.text.trim(),
+          scientificName: _scientificName.text.trim(),
+          orderType: _order!,
+          habitat: _habitat.text.trim(),
+          notes: _notes.text.trim(),
+          imageUrl: url,
+          danger: _danger,
+          createdAt: DateTime.now(),
+          userId: user?.uid,
+          authorName: user?.displayName ?? user?.email ?? 'Usuario',
+        );
+        await notifier.add(sighting);
+      }
 
       if (!mounted) return;
-      _showMessage('Avistamiento guardado');
+      _showMessage(_isEditing ? 'Cambios guardados' : 'Avistamiento guardado');
       Navigator.pop(context);
     } catch (e) {
       debugPrint('Error al guardar: $e');
@@ -132,6 +181,22 @@ class _FormScreenState extends ConsumerState<FormScreen> {
 
   Widget _imagePicker(ThemeData theme) {
     final busy = _picking || _saving;
+
+    // Foto nueva > foto actual del registro > nada
+    Widget? preview;
+    if (_imageBytes != null) {
+      preview = Image.memory(
+        _imageBytes!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    } else if (_existingImageUrl.isNotEmpty) {
+      preview = InsectImage(
+        imageUrl: _existingImageUrl,
+        orderType: _order ?? widget.sighting?.orderType ?? 'Otros',
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,11 +220,11 @@ class _FormScreenState extends ConsumerState<FormScreen> {
             ),
             child: _picking
                 ? const Center(child: CircularProgressIndicator())
-                : _imageBytes != null
+                : preview != null
                     ? Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.memory(_imageBytes!, fit: BoxFit.cover),
+                          preview,
                           Positioned(
                             right: 8,
                             bottom: 8,
@@ -199,7 +264,9 @@ class _FormScreenState extends ConsumerState<FormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo avistamiento')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Editar avistamiento' : 'Nuevo avistamiento'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -280,7 +347,11 @@ class _FormScreenState extends ConsumerState<FormScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save_outlined),
-              label: Text(_saving ? 'Guardando...' : 'Guardar avistamiento'),
+              label: Text(
+                _saving
+                    ? 'Guardando...'
+                    : (_isEditing ? 'Guardar cambios' : 'Guardar avistamiento'),
+              ),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
               ),

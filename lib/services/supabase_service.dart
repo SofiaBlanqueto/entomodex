@@ -31,6 +31,48 @@ class SupabaseService {
     return Sighting.fromJson(row);
   }
 
+  /// Actualiza un avistamiento. Si llega [newImage], sube la foto nueva y,
+  /// una vez guardado el registro, borra la anterior (`updated.imageUrl`).
+  Future<Sighting> updateSighting(
+    Sighting updated, {
+    Uint8List? newImage,
+  }) async {
+    String? uploadedUrl;
+    try {
+      if (newImage != null) uploadedUrl = await uploadImage(newImage);
+
+      // Solo se modifican los campos editables; autor y fecha no cambian.
+      final rows = await _client
+          .from(_table)
+          .update({
+            'common_name': updated.commonName,
+            'scientific_name': updated.scientificName,
+            'order_type': updated.orderType,
+            'habitat': updated.habitat,
+            'notes': updated.notes,
+            'image_url': uploadedUrl ?? updated.imageUrl,
+            'danger_level': updated.danger.name,
+          })
+          .eq('id', updated.id)
+          .select();
+
+      // Con RLS, si falta la política UPDATE Supabase no da error: modifica 0 filas.
+      if (rows.isEmpty) {
+        throw Exception(
+          'No se modificó ningún registro. Revisa la política de edición en Supabase.',
+        );
+      }
+
+      final saved = Sighting.fromJson(rows.first);
+      if (uploadedUrl != null) await deleteImageByUrl(updated.imageUrl);
+      return saved;
+    } catch (e) {
+      // Si falló después de subir la foto nueva, no dejarla huérfana.
+      if (uploadedUrl != null) await deleteImageByUrl(uploadedUrl);
+      rethrow;
+    }
+  }
+
   /// Sube la foto al bucket público y devuelve su URL pública.
   Future<String> uploadImage(Uint8List bytes) async {
     final path = '${const Uuid().v4()}.jpg';
@@ -44,8 +86,6 @@ class SupabaseService {
 
   /// Elimina el registro y, si la foto está en el bucket, también el archivo.
   Future<void> deleteSighting(Sighting sighting) async {
-    // Con RLS, si falta la política de borrado Supabase no da error:
-    // simplemente borra 0 filas. Por eso se verifica el resultado.
     final deleted =
         await _client.from(_table).delete().eq('id', sighting.id).select();
     if (deleted.isEmpty) {
@@ -53,17 +93,20 @@ class SupabaseService {
         'No se eliminó ningún registro. Revisa la política de borrado en Supabase.',
       );
     }
+    await deleteImageByUrl(sighting.imageUrl);
+  }
 
-    // Foto en Storage (los datos de ejemplo usan assets y se omiten).
+  /// Borra un archivo del bucket a partir de su URL pública.
+  /// Ignora URLs que no son del bucket (assets de ejemplo, vacías).
+  Future<void> deleteImageByUrl(String imageUrl) async {
     final marker = '/$_bucket/';
-    final i = sighting.imageUrl.indexOf(marker);
-    if (i != -1) {
-      final path = sighting.imageUrl.substring(i + marker.length);
-      try {
-        await _client.storage.from(_bucket).remove([path]);
-      } catch (e) {
-        debugPrint('No se pudo borrar la foto: $e');
-      }
+    final i = imageUrl.indexOf(marker);
+    if (i == -1) return;
+    final path = imageUrl.substring(i + marker.length);
+    try {
+      await _client.storage.from(_bucket).remove([path]);
+    } catch (e) {
+      debugPrint('No se pudo borrar la foto: $e');
     }
   }
 }

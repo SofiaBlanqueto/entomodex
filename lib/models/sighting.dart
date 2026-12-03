@@ -26,6 +26,8 @@ class Sighting {
   final String imageUrl; // vacío = se muestra placeholder
   final DangerLevel danger;
   final DateTime createdAt;
+  final String? userId;
+  final String? authorName;
 
   const Sighting({
     required this.id,
@@ -37,6 +39,8 @@ class Sighting {
     required this.danger,
     required this.createdAt,
     this.imageUrl = '',
+    this.userId,
+    this.authorName,
   });
 
   /// Los nombres de las llaves coinciden con las columnas de la tabla `sightings`.
@@ -50,6 +54,8 @@ class Sighting {
     imageUrl: (json['image_url'] as String?) ?? '',
     danger: DangerLevel.fromName(json['danger_level'] as String?),
     createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+    userId: json['user_id'] as String?,
+    authorName: json['author_name'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -62,6 +68,8 @@ class Sighting {
     'image_url': imageUrl,
     'danger_level': danger.name,
     'created_at': createdAt.toUtc().toIso8601String(),
+    'user_id': userId,
+    'author_name': authorName,
   };
 
   /// Para INSERT: `id` y `created_at` los genera la base de datos.
@@ -73,5 +81,7 @@ class Sighting {
     'notes': notes,
     'image_url': imageUrl,
     'danger_level': danger.name,
+    if (userId != null) 'user_id': userId,
+    if (authorName != null) 'author_name': authorName,
   };
 }

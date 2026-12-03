@@ -1,28 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-
 import '../core/constants.dart';
 import '../models/sighting.dart';
+import '../providers/auth_provider.dart';
+import '../providers/sightings_provider.dart';
 import '../widgets/insect_image.dart';
 import 'assistant_screen.dart';
+import 'form_screen.dart';
 
-class DetailScreen extends StatelessWidget {
+class DetailScreen extends ConsumerWidget {
   final Sighting sighting;
   const DetailScreen({super.key, required this.sighting});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final date = DateFormat("d 'de' MMMM, y", 'es').format(sighting.createdAt);
+
+    // Versión más reciente del registro: se actualiza al editar.
+    var current = sighting;
+    final list = ref.watch(sightingsProvider).value;
+    if (list != null) {
+      for (final s in list) {
+        if (s.id == sighting.id) {
+          current = s;
+          break;
+        }
+      }
+    }
+
+    final uid = ref.watch(currentUserProvider)?.uid;
+    final isOwner = uid != null && current.userId == uid;
+    final date = DateFormat("d 'de' MMMM, y", 'es').format(current.createdAt);
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => AssistantScreen(sighting: sighting),
-          ),
+          MaterialPageRoute(builder: (_) => AssistantScreen(sighting: current)),
         ),
         icon: const Icon(Icons.smart_toy_outlined),
         label: const Text('Preguntar al asistente'),
@@ -33,12 +49,28 @@ class DetailScreen extends StatelessWidget {
             expandedHeight: 320,
             pinned: true,
             backgroundColor: theme.colorScheme.surface,
+            actions: [
+              if (isOwner)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Editar',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FormScreen(sighting: current),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Hero(
-                tag: 'sighting-${sighting.id}',
+                tag: 'sighting-${current.id}',
                 child: InsectImage(
-                  imageUrl: sighting.imageUrl,
-                  orderType: sighting.orderType,
+                  imageUrl: current.imageUrl,
+                  orderType: current.orderType,
                   emojiSize: 110,
                 ),
               ),
@@ -51,7 +83,7 @@ class DetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    sighting.commonName,
+                    current.commonName,
                     style: GoogleFonts.fraunces(
                       fontSize: 28,
                       fontWeight: FontWeight.w700,
@@ -59,7 +91,7 @@ class DetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    sighting.scientificName,
+                    current.scientificName,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontStyle: FontStyle.italic,
                       color: Colors.black54,
@@ -71,16 +103,13 @@ class DetailScreen extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       Chip(
-                        avatar: Text(kOrderEmoji[sighting.orderType] ?? '🐛'),
-                        label: Text(sighting.orderType),
+                        avatar: Text(kOrderEmoji[current.orderType] ?? '🐛'),
+                        label: Text(current.orderType),
                       ),
                       Chip(
-                        avatar: Icon(
-                          Icons.warning_amber_rounded,
-                          size: 18,
-                          color: sighting.danger.color,
-                        ),
-                        label: Text('Peligrosidad: ${sighting.danger.label}'),
+                        avatar: Icon(Icons.warning_amber_rounded,
+                            size: 18, color: current.danger.color),
+                        label: Text('Peligrosidad: ${current.danger.label}'),
                       ),
                     ],
                   ),
@@ -88,7 +117,7 @@ class DetailScreen extends StatelessWidget {
                   _Section(
                     icon: Icons.forest_outlined,
                     title: 'Hábitat',
-                    body: sighting.habitat,
+                    body: current.habitat,
                   ),
                   _Section(
                     icon: Icons.event_outlined,
@@ -98,9 +127,14 @@ class DetailScreen extends StatelessWidget {
                   _Section(
                     icon: Icons.notes_outlined,
                     title: 'Notas',
-                    body: sighting.notes,
+                    body: current.notes,
                   ),
-                  const SizedBox(height: 72),
+                  _Section(
+                    icon: Icons.person_outline,
+                    title: 'Registrado por',
+                    body: current.authorName ?? 'Catálogo de ejemplo',
+                  ),
+                  const SizedBox(height: 72), // espacio para el botón flotante
                 ],
               ),
             ),
@@ -132,14 +166,12 @@ class _Section extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                Text(title,
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
-                Text(body, style: theme.textTheme.bodyLarge),
+                Text(body.isEmpty ? '—' : body,
+                    style: theme.textTheme.bodyLarge),
               ],
             ),
           ),

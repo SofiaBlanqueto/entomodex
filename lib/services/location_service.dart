@@ -1,7 +1,6 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-/// Centro por defecto cuando no hay GPS ni coordenadas previas (Mérida, Yucatán).
 const LatLng kDefaultMapCenter = LatLng(20.9674, -89.5926);
 
 class LocationResult {

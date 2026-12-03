@@ -6,8 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/knowledge_base.dart';
 import '../models/sighting.dart';
 
-/// Cambia a `true` cuando hayas desplegado la Edge Function `ask-entomologist`
-/// (nivel 2). Si falla o no responde, se usa automáticamente el nivel 1.
 const bool kUseLlmAssistant = true;
 
 final assistantServiceProvider = Provider<AssistantService>(
@@ -20,7 +18,6 @@ class AssistantService {
 
   // ───────────── Punto de entrada ─────────────
 
-  /// Nivel 2 (LLM) si está activado; si falla, nivel 1 (reglas). Nunca lanza.
   Future<String> ask(
     String question, {
     Sighting? context,

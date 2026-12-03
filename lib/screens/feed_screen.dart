@@ -12,6 +12,7 @@ import 'detail_screen.dart';
 import 'form_screen.dart';
 import 'assistant_screen.dart';
 import 'map_screen.dart';
+import '../widgets/user_menu.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -118,6 +119,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('EntomoDex'),
+
         actions: [
           IconButton(
             tooltip: 'Mapa de avistamientos',
@@ -127,6 +129,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               MaterialPageRoute(builder: (_) => const MapScreen()),
             ),
           ),
+          const UserMenu(),
         ],
       ),
       body: Column(

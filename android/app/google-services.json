@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "163996525411",
+    "project_id": "entomodex",
+    "storage_bucket": "entomodex.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:163996525411:android:0c3f0340b644f3ec536956",
+        "android_client_info": {
+          "package_name": "com.example.entomodex"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "163996525411-9kted8gbd9kch8tb8nilm4lbia9dmu6h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBIfvi0f3ikeZ5ofL_jjGspJ2YD3UJ85-U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "163996525411-9kted8gbd9kch8tb8nilm4lbia9dmu6h.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

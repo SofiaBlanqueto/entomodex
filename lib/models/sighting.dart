@@ -28,6 +28,8 @@ class Sighting {
   final DateTime createdAt;
   final String? userId;
   final String? authorName;
+  final double? latitude;
+  final double? longitude;
 
   const Sighting({
     required this.id,
@@ -41,7 +43,11 @@ class Sighting {
     this.imageUrl = '',
     this.userId,
     this.authorName,
+    this.latitude,
+    this.longitude,
   });
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   /// Los nombres de las llaves coinciden con las columnas de la tabla `sightings`.
   factory Sighting.fromJson(Map<String, dynamic> json) => Sighting(
@@ -56,6 +62,8 @@ class Sighting {
     createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
     userId: json['user_id'] as String?,
     authorName: json['author_name'] as String?,
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -70,6 +78,8 @@ class Sighting {
     'created_at': createdAt.toUtc().toIso8601String(),
     'user_id': userId,
     'author_name': authorName,
+    'latitude': latitude,
+    'longitude': longitude,
   };
 
   /// Para INSERT: `id` y `created_at` los genera la base de datos.
@@ -83,5 +93,7 @@ class Sighting {
     'danger_level': danger.name,
     if (userId != null) 'user_id': userId,
     if (authorName != null) 'author_name': authorName,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
   };
 }

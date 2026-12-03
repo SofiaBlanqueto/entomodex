@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+
 import '../core/constants.dart';
 import '../models/sighting.dart';
 import '../providers/auth_provider.dart';
@@ -9,6 +10,9 @@ import '../providers/sightings_provider.dart';
 import '../widgets/insect_image.dart';
 import 'assistant_screen.dart';
 import 'form_screen.dart';
+
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 class DetailScreen extends ConsumerWidget {
   final Sighting sighting;
@@ -107,8 +111,11 @@ class DetailScreen extends ConsumerWidget {
                         label: Text(current.orderType),
                       ),
                       Chip(
-                        avatar: Icon(Icons.warning_amber_rounded,
-                            size: 18, color: current.danger.color),
+                        avatar: Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: current.danger.color,
+                        ),
                         label: Text('Peligrosidad: ${current.danger.label}'),
                       ),
                     ],
@@ -134,6 +141,70 @@ class DetailScreen extends ConsumerWidget {
                     title: 'Registrado por',
                     body: current.authorName ?? 'Catálogo de ejemplo',
                   ),
+                  if (current.hasLocation) ...[
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.place_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Ubicación del avistamiento',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: SizedBox(
+                        height: 190,
+                        child: FlutterMap(
+                          options: MapOptions(
+                            initialCenter: LatLng(
+                              current.latitude!,
+                              current.longitude!,
+                            ),
+                            initialZoom: 15,
+                          ),
+                          children: [
+                            TileLayer(
+                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'com.entomodex.app',
+                            ),
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: LatLng(
+                                    current.latitude!,
+                                    current.longitude!,
+                                  ),
+                                  width: 40,
+                                  height: 40,
+                                  child: Icon(
+                                    Icons.location_pin,
+                                    size: 40,
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${current.latitude!.toStringAsFixed(5)}, ${current.longitude!.toStringAsFixed(5)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                   const SizedBox(height: 72), // espacio para el botón flotante
                 ],
               ),
@@ -166,12 +237,17 @@ class _Section extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w800)),
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(body.isEmpty ? '—' : body,
-                    style: theme.textTheme.bodyLarge),
+                Text(
+                  body.isEmpty ? '—' : body,
+                  style: theme.textTheme.bodyLarge,
+                ),
               ],
             ),
           ),

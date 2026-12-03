@@ -11,6 +11,7 @@ import '../widgets/sighting_card.dart';
 import 'detail_screen.dart';
 import 'form_screen.dart';
 import 'assistant_screen.dart';
+import 'map_screen.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -114,7 +115,19 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     final hasFilters = selectedOrder != null || query.trim().isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('EntomoDex')),
+      appBar: AppBar(
+        title: const Text('EntomoDex'),
+        actions: [
+          IconButton(
+            tooltip: 'Mapa de avistamientos',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MapScreen()),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(

@@ -1,12 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+
 import '../core/constants.dart';
 import '../models/sighting.dart';
 import '../providers/auth_provider.dart';
 import '../providers/sightings_provider.dart';
 import '../services/image_service.dart';
+import '../services/location_service.dart';
 import '../widgets/insect_image.dart';
 
 /// Formulario de avistamiento. Sin [sighting] crea uno nuevo; con [sighting]
@@ -26,12 +30,16 @@ class _FormScreenState extends ConsumerState<FormScreen> {
   final _habitat = TextEditingController();
   final _notes = TextEditingController();
   final _imageService = ImageService();
+  final _locationService = LocationService();
+  final _mapController = MapController();
 
   String? _order;
   DangerLevel _danger = DangerLevel.baja;
-  Uint8List? _imageBytes; // foto nueva elegida en esta pantalla
+  Uint8List? _imageBytes;
+  LatLng? _selectedLocation;
   bool _imageError = false;
   bool _picking = false;
+  bool _locating = false;
   bool _saving = false;
 
   bool get _isEditing => widget.sighting != null;
@@ -49,6 +57,9 @@ class _FormScreenState extends ConsumerState<FormScreen> {
       _notes.text = s.notes;
       _order = kOrders.contains(s.orderType) ? s.orderType : null;
       _danger = s.danger;
+      if (s.hasLocation) {
+        _selectedLocation = LatLng(s.latitude!, s.longitude!);
+      }
     }
   }
 
@@ -58,6 +69,7 @@ class _FormScreenState extends ConsumerState<FormScreen> {
     _scientificName.dispose();
     _habitat.dispose();
     _notes.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -107,6 +119,25 @@ class _FormScreenState extends ConsumerState<FormScreen> {
     }
   }
 
+  // ───────────── Ubicación ─────────────
+
+  Future<void> _useCurrentLocation() async {
+    setState(() => _locating = true);
+    final res = await _locationService.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _locating = false);
+
+    if (!res.ok) {
+      _showMessage(res.error ?? 'No se pudo obtener la ubicación.');
+      return;
+    }
+
+    setState(() => _selectedLocation = res.position);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _mapController.move(res.position!, 15);
+    });
+  }
+
   // ───────────── Guardado ─────────────
 
   Future<void> _save() async {
@@ -134,18 +165,21 @@ class _FormScreenState extends ConsumerState<FormScreen> {
           orderType: _order!,
           habitat: _habitat.text.trim(),
           notes: _notes.text.trim(),
-          imageUrl: original.imageUrl, // la anterior; se reemplaza si hay foto nueva
+          imageUrl: original.imageUrl,
           danger: _danger,
           createdAt: original.createdAt,
           userId: original.userId,
           authorName: original.authorName,
+          latitude: _selectedLocation?.latitude,
+          longitude: _selectedLocation?.longitude,
         );
         await notifier.updateSighting(updated, newImage: _imageBytes);
       } else {
-        final url =
-            await ref.read(supabaseServiceProvider).uploadImage(_imageBytes!);
+        final url = await ref
+            .read(supabaseServiceProvider)
+            .uploadImage(_imageBytes!);
         final sighting = Sighting(
-          id: '', // lo genera la base de datos
+          id: '',
           commonName: _commonName.text.trim(),
           scientificName: _scientificName.text.trim(),
           orderType: _order!,
@@ -156,6 +190,8 @@ class _FormScreenState extends ConsumerState<FormScreen> {
           createdAt: DateTime.now(),
           userId: user?.uid,
           authorName: user?.displayName ?? user?.email ?? 'Usuario',
+          latitude: _selectedLocation?.latitude,
+          longitude: _selectedLocation?.longitude,
         );
         await notifier.add(sighting);
       }
@@ -167,7 +203,9 @@ class _FormScreenState extends ConsumerState<FormScreen> {
       debugPrint('Error al guardar: $e');
       if (!mounted) return;
       setState(() => _saving = false);
-      _showMessage('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
+      _showMessage(
+        'No se pudo guardar. Revisa tu conexión e intenta de nuevo.',
+      );
     }
   }
 
@@ -182,7 +220,6 @@ class _FormScreenState extends ConsumerState<FormScreen> {
   Widget _imagePicker(ThemeData theme) {
     final busy = _picking || _saving;
 
-    // Foto nueva > foto actual del registro > nada
     Widget? preview;
     if (_imageBytes != null) {
       preview = Image.memory(
@@ -221,30 +258,33 @@ class _FormScreenState extends ConsumerState<FormScreen> {
             child: _picking
                 ? const Center(child: CircularProgressIndicator())
                 : preview != null
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          preview,
-                          Positioned(
-                            right: 8,
-                            bottom: 8,
-                            child: FilledButton.tonalIcon(
-                              onPressed: busy ? null : _chooseSource,
-                              icon: const Icon(Icons.edit_outlined),
-                              label: const Text('Cambiar'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined,
-                              size: 48, color: theme.colorScheme.primary),
-                          const SizedBox(height: 8),
-                          const Text('Toca para añadir una foto *'),
-                        ],
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      preview,
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: FilledButton.tonalIcon(
+                          onPressed: busy ? null : _chooseSource,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Cambiar'),
+                        ),
                       ),
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_a_photo_outlined,
+                        size: 48,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text('Toca para añadir una foto *'),
+                    ],
+                  ),
           ),
         ),
         if (_imageError)
@@ -255,6 +295,89 @@ class _FormScreenState extends ConsumerState<FormScreen> {
               style: TextStyle(color: theme.colorScheme.error, fontSize: 12),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _locationSection(ThemeData theme) {
+    final center = _selectedLocation ?? kDefaultMapCenter;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('Ubicación (opcional)', style: theme.textTheme.titleSmall),
+            const Spacer(),
+            if (_selectedLocation != null)
+              TextButton.icon(
+                onPressed: _saving
+                    ? null
+                    : () => setState(() => _selectedLocation = null),
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text('Quitar'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: (_saving || _locating) ? null : _useCurrentLocation,
+          icon: _locating
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.my_location),
+          label: Text(
+            _locating ? 'Obteniendo ubicación...' : 'Usar mi ubicación',
+          ),
+        ),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 200,
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: _selectedLocation != null ? 15 : 12,
+                onTap: _saving
+                    ? null
+                    : (_, point) => setState(() => _selectedLocation = point),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.entomodex.app',
+                ),
+                if (_selectedLocation != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _selectedLocation!,
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          Icons.location_pin,
+                          size: 40,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _selectedLocation != null
+              ? 'Coordenadas: ${_selectedLocation!.latitude.toStringAsFixed(5)}, ${_selectedLocation!.longitude.toStringAsFixed(5)} · Toca el mapa para mover el pin'
+              : 'Toca en cualquier punto del mapa para marcar dónde lo viste',
+          style: theme.textTheme.bodySmall?.copyWith(color: Colors.black54),
+        ),
       ],
     );
   }
@@ -298,13 +421,16 @@ class _FormScreenState extends ConsumerState<FormScreen> {
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _order,
-              decoration:
-                  const InputDecoration(labelText: 'Orden taxonómico *'),
+              decoration: const InputDecoration(
+                labelText: 'Orden taxonómico *',
+              ),
               items: kOrders
-                  .map((o) => DropdownMenuItem(
-                        value: o,
-                        child: Text('${kOrderEmoji[o]} $o'),
-                      ))
+                  .map(
+                    (o) => DropdownMenuItem(
+                      value: o,
+                      child: Text('${kOrderEmoji[o]} $o'),
+                    ),
+                  )
                   .toList(),
               onChanged: _saving ? null : (v) => setState(() => _order = v),
               validator: (v) => v == null ? 'Selecciona un orden' : null,
@@ -323,9 +449,12 @@ class _FormScreenState extends ConsumerState<FormScreen> {
                   .map((d) => ButtonSegment(value: d, label: Text(d.label)))
                   .toList(),
               selected: {_danger},
-              onSelectionChanged:
-                  _saving ? null : (s) => setState(() => _danger = s.first),
+              onSelectionChanged: _saving
+                  ? null
+                  : (s) => setState(() => _danger = s.first),
             ),
+            const SizedBox(height: 18),
+            _locationSection(theme),
             const SizedBox(height: 18),
             TextFormField(
               controller: _notes,

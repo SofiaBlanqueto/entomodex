@@ -1,7 +1,9 @@
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
 import '../models/sighting.dart';
 
 /// Acceso a la tabla `sightings` y al bucket `insect-photos`.
@@ -52,6 +54,8 @@ class SupabaseService {
             'notes': updated.notes,
             'image_url': uploadedUrl ?? updated.imageUrl,
             'danger_level': updated.danger.name,
+            'latitude': updated.latitude,
+            'longitude': updated.longitude,
           })
           .eq('id', updated.id)
           .select();
@@ -76,7 +80,9 @@ class SupabaseService {
   /// Sube la foto al bucket público y devuelve su URL pública.
   Future<String> uploadImage(Uint8List bytes) async {
     final path = '${const Uuid().v4()}.jpg';
-    await _client.storage.from(_bucket).uploadBinary(
+    await _client.storage
+        .from(_bucket)
+        .uploadBinary(
           path,
           bytes,
           fileOptions: const FileOptions(contentType: 'image/jpeg'),
@@ -86,8 +92,11 @@ class SupabaseService {
 
   /// Elimina el registro y, si la foto está en el bucket, también el archivo.
   Future<void> deleteSighting(Sighting sighting) async {
-    final deleted =
-        await _client.from(_table).delete().eq('id', sighting.id).select();
+    final deleted = await _client
+        .from(_table)
+        .delete()
+        .eq('id', sighting.id)
+        .select();
     if (deleted.isEmpty) {
       throw Exception(
         'No se eliminó ningún registro. Revisa la política de borrado en Supabase.',

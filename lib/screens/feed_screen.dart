@@ -58,7 +58,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
 
   Future<void> _refresh() async {
     try {
-      await ref.refresh(sightingsProvider.future);
+      final result = ref.refresh(sightingsProvider.future);
+      await result;
     } catch (_) {
       // El error se muestra en pantalla mediante el estado del provider.
     }

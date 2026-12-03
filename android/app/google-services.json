@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "163996525411-0vdoa1fk0p7gp67r57b2is44b2vjqbad.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.entomodex",
+            "certificate_hash": "47507b4bc06b55c9eaa03262b5de2d75a080950d"
+          }
+        },
+        {
           "client_id": "163996525411-9kted8gbd9kch8tb8nilm4lbia9dmu6h.apps.googleusercontent.com",
           "client_type": 3
         }
